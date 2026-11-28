@@ -84,3 +84,12 @@
 - [ ] Performance testing on large vaults
 - [ ] App Store/TestFlight signing pipeline
 - [ ] Privacy documentation
+
+## v0.3 Phase 3 — Real Vault Metadata (initial read-only listing)
+
+- [x] Publish a temporary protected metadata snapshot from the unlocked VaultSession to the App Group.
+- [x] Enumerate real vault folders and files in the File Provider extension from the snapshot.
+- [x] Keep the provider metadata-only; file content delivery and mutations remain disabled.
+- [x] Clear snapshot when the vault locks; reject snapshots older than 10 minutes.
+- [ ] Verify on device in Files app and review metadata exposure/security behavior.
+- [ ] Implement secure file-content bridge before enabling file reads.

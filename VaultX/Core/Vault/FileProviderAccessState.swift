@@ -1,10 +1,35 @@
 import Foundation
 
-/// Non-secret shared state used to gate the File Provider extension.
-/// The extension never receives a vault path, password, or master key here.
+/// Shared, non-secret state used by the File Provider extension.
+/// The snapshot contains decrypted names and metadata only while the vault is unlocked.
+/// It is stored with complete file protection and removed when the vault locks.
 enum FileProviderAccessState {
     private static let appGroup = "group.com.surrel14.VaultX"
     private static let key = "vaultx.fileprovider.vaultUnlocked"
+    private static let snapshotName = "VaultXFileProviderSnapshot.json"
+
+    struct Entry: Codable {
+        let id: String
+        let parentID: String?
+        let name: String
+        let isFolder: Bool
+        let size: Int64
+        let modified: Date?
+    }
+
+    struct Snapshot: Codable {
+        let vaultName: String
+        let entries: [Entry]
+        let createdAt: Date
+    }
+
+    private static var container: URL? {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)
+    }
+
+    private static var snapshotURL: URL? {
+        container?.appendingPathComponent(snapshotName)
+    }
 
     static var isVaultUnlocked: Bool {
         UserDefaults(suiteName: appGroup)?.bool(forKey: key) ?? false
@@ -13,7 +38,32 @@ enum FileProviderAccessState {
     static func setVaultUnlocked(_ unlocked: Bool) {
         guard let defaults = UserDefaults(suiteName: appGroup) else { return }
         defaults.set(unlocked, forKey: key)
-        // Make the state visible promptly to the separate File Provider process.
         defaults.synchronize()
+        if !unlocked { clearSnapshot() }
+    }
+
+    static func publishSnapshot(vaultName: String, entries: [Entry]) {
+        guard let url = snapshotURL else { return }
+        let snapshot = Snapshot(vaultName: vaultName, entries: entries, createdAt: Date())
+        do {
+            let data = try JSONEncoder().encode(snapshot)
+            try data.write(to: url, options: [.atomic, .completeFileProtection])
+        } catch {
+            clearSnapshot()
+            setVaultUnlocked(false)
+        }
+    }
+
+    static func loadSnapshot() -> Snapshot? {
+        guard isVaultUnlocked, let url = snapshotURL,
+              let data = try? Data(contentsOf: url),
+              let snapshot = try? JSONDecoder().decode(Snapshot.self, from: data),
+              Date().timeIntervalSince(snapshot.createdAt) <= 10 * 60 else { return nil }
+        return snapshot
+    }
+
+    static func clearSnapshot() {
+        guard let url = snapshotURL else { return }
+        try? FileManager.default.removeItem(at: url)
     }
 }

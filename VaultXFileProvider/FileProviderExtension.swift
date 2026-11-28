@@ -60,11 +60,15 @@ final class FileProviderExtension: NSFileProviderExtension {
         at url: URL,
         completionHandler: @escaping (Error?) -> Void
     ) {
-        guard FileProviderAccessState.isVaultUnlocked else {
+        guard FileProviderAccessState.isVaultUnlocked,
+              let identifier = store.identifier(for: url),
+              let isFolder = store.isFolder(identifier: identifier) else {
             completionHandler(NSFileProviderError(.noSuchItem))
             return
         }
-        completionHandler(nil)
+        // Phase 3 exposes real vault metadata only. File content delivery is
+        // intentionally disabled until the secure decrypt bridge is implemented.
+        completionHandler(isFolder ? nil : NSFileProviderError(.noSuchItem))
     }
 
     override func stopProvidingItem(at url: URL) {

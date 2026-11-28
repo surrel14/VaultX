@@ -174,8 +174,39 @@ struct ContentView: View {
         }
         .onChange(of: activeSession?.vaultURL) { url in
 
-            // Publish only the unlocked state to the File Provider process.
-            FileProviderAccessState.setVaultUnlocked(url != nil)
+            // Publish a temporary metadata snapshot for the File Provider.
+            // File names are exposed only while the vault is unlocked; the snapshot
+            // is protected on disk and cleared on lock.
+            if let session = activeSession, url != nil {
+                do {
+                    var entries: [FileProviderAccessState.Entry] = []
+                    func collect(in directory: URL, parentID: String?) throws {
+                        for item in try session.items(in: directory) {
+                            let id = item.url.lastPathComponent.replacingOccurrences(of: ".vltx", with: "")
+                            entries.append(.init(
+                                id: id,
+                                parentID: parentID,
+                                name: item.name,
+                                isFolder: item.isFolder,
+                                size: item.size,
+                                modified: item.modified
+                            ))
+                            if item.isFolder { try collect(in: item.url, parentID: id) }
+                        }
+                    }
+                    try collect(in: session.rootDirectory, parentID: nil)
+                    FileProviderAccessState.publishSnapshot(
+                        vaultName: session.displayName(for: session.rootDirectory),
+                        entries: entries
+                    )
+                    FileProviderAccessState.setVaultUnlocked(true)
+                } catch {
+                    FileProviderAccessState.setVaultUnlocked(false)
+                }
+            } else {
+                FileProviderAccessState.setVaultUnlocked(false)
+                FileProviderAccessState.clearSnapshot()
+            }
 
             if url != nil {
 
