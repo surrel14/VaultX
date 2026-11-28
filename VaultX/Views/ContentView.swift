@@ -173,6 +173,9 @@ struct ContentView: View {
             }
         }
         .onChange(of: activeSession?.vaultURL) { url in
+            // Publish only the unlocked/locked state to the File Provider process.
+            // No vault path or key material is shared through App Group defaults.
+            FileProviderAccessState.setVaultUnlocked(url != nil)
 
             if url != nil {
 
@@ -1165,6 +1168,7 @@ struct ContentView: View {
     /// e torna alla lista dei vault.
     private func lockVault() {
 
+        FileProviderAccessState.setVaultUnlocked(false)
         InactivityMonitor.shared.stop()
 
         activeSession?.lock()

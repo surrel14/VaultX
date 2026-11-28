@@ -70,6 +70,8 @@ final class FileProviderStore {
     func item(
         for identifier: NSFileProviderItemIdentifier
     ) -> FileProviderItem? {
+        // Fail closed: the provider exposes no items while VaultX is locked.
+        guard FileProviderAccessState.isVaultUnlocked else { return nil }
         guard let url = url(for: identifier) else {
             return nil
         }
@@ -88,6 +90,8 @@ final class FileProviderStore {
     func children(
         of identifier: NSFileProviderItemIdentifier
     ) -> [FileProviderItem] {
+        // Fail closed: no enumeration while the app has not published an unlocked session.
+        guard FileProviderAccessState.isVaultUnlocked else { return [] }
         guard let parent = url(for: identifier) else {
             return []
         }

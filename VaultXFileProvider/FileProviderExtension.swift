@@ -57,6 +57,10 @@ final class FileProviderExtension: NSFileProviderExtension {
         at url: URL,
         completionHandler: @escaping (Error?) -> Void
     ) {
+        guard FileProviderAccessState.isVaultUnlocked else {
+            completionHandler(NSFileProviderError(.noSuchItem))
+            return
+        }
         completionHandler(nil)
     }
 
