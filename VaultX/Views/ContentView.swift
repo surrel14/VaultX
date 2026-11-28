@@ -173,8 +173,8 @@ struct ContentView: View {
             }
         }
         .onChange(of: activeSession?.vaultURL) { url in
-            // Publish only the unlocked/locked state to the File Provider process.
-            // No vault path or key material is shared through App Group defaults.
+
+            // Publish only the unlocked state to the File Provider process.
             FileProviderAccessState.setVaultUnlocked(url != nil)
 
             if url != nil {

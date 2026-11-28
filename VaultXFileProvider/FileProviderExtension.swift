@@ -16,6 +16,9 @@ final class FileProviderExtension: NSFileProviderExtension {
     override func item(
         for identifier: NSFileProviderItemIdentifier
     ) throws -> NSFileProviderItem {
+        guard FileProviderAccessState.isVaultUnlocked else {
+            throw NSFileProviderError(.noSuchItem)
+        }
         guard let item = store.item(for: identifier) else {
             throw NSFileProviderError(.noSuchItem)
         }

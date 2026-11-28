@@ -1,7 +1,7 @@
 import Foundation
 
-/// Minimal, non-secret App Group state used to gate the File Provider extension.
-/// This intentionally does not persist vault paths, keys, passwords, or file names.
+/// Non-secret shared state used to gate the File Provider extension.
+/// The extension never receives a vault path, password, or master key here.
 enum FileProviderAccessState {
     private static let appGroup = "group.com.surrel14.VaultX"
     private static let key = "vaultx.fileprovider.vaultUnlocked"
@@ -13,5 +13,7 @@ enum FileProviderAccessState {
     static func setVaultUnlocked(_ unlocked: Bool) {
         guard let defaults = UserDefaults(suiteName: appGroup) else { return }
         defaults.set(unlocked, forKey: key)
+        // Make the state visible promptly to the separate File Provider process.
+        defaults.synchronize()
     }
 }

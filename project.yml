@@ -46,6 +46,7 @@ targets:
 
     sources:
       - path: VaultXFileProvider
+      - path: VaultX/Core/Vault/FileProviderAccessState.swift
 
     entitlements:
       path: VaultXFileProvider/VaultXFileProvider.entitlements
