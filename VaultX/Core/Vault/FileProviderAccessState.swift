@@ -4,7 +4,7 @@ import Foundation
 /// The snapshot contains decrypted names and metadata only while the vault is unlocked.
 /// It is stored with complete file protection and removed when the vault locks.
 enum FileProviderAccessState {
-    private static let appGroup = "group.com.surrel14.VaultX"
+    private static let appGroup = "group.e4fc2ad5bb906cd4.1"
     private static let key = "vaultx.fileprovider.vaultUnlocked"
     private static let snapshotName = "VaultXFileProviderSnapshot.json"
 

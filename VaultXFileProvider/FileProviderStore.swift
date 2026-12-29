@@ -10,7 +10,7 @@ final class FileProviderStore {
 
     init() {
         guard let container = fm.containerURL(
-            forSecurityApplicationGroupIdentifier: "group.com.surrel14.VaultX"
+            forSecurityApplicationGroupIdentifier: "group.e4fc2ad5bb906cd4.1"
         ) else {
             fatalError("Unable to access the App Group container.")
         }

@@ -6,7 +6,7 @@ final class VaultStore {
     static let shared = VaultStore()
 
     private let fileManager = FileManager.default
-    private let appGroupIdentifier = "group.com.surrel14.VaultX"
+    private let appGroupIdentifier = "group.e4fc2ad5bb906cd4.1"
     private let customRootURL: URL?
 
     /// `rootURL` serve solo ai test: permette di usare una cartella temporanea.
