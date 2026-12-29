@@ -40,7 +40,7 @@
 
 - [ ] Expose the active vault in Files.app
 - [ ] Enumerate directories and files
-- [ ] Read encrypted files through File Provider
+- [x] Read encrypted files through File Provider (read-only, on-demand decryption)
 - [ ] Create/rename/delete files
 - [ ] Create/rename/delete directories
 - [ ] Coordinate concurrent file access
@@ -93,3 +93,14 @@
 - [x] Clear snapshot when the vault locks; reject snapshots older than 10 minutes.
 - [ ] Verify on device in Files app and review metadata exposure/security behavior.
 - [ ] Implement secure file-content bridge before enabling file reads.
+
+## v0.3 Phase 4 — Read-only file content delivery
+
+- [x] Add a short-lived Keychain bridge shared by the app and File Provider extension.
+- [x] Keep the master key out of the App Group filesystem.
+- [x] Decrypt file content on demand using the existing chunked AES-GCM format.
+- [x] Keep provider mutations disabled.
+- [ ] Verify the dedicated Keychain access group survives FlareStore signing.
+- [ ] Verify opening representative files from Files.app on device.
+- [ ] Verify lock clears the Keychain session and local provider cache.
+

@@ -3,4 +3,6 @@
 <plist version="1.0"><dict>
     <key>com.apple.security.application-groups</key>
     <array><string>group.e4fc2ad5bb906cd4.1</string></array>
+    <key>keychain-access-groups</key>
+    <array><string>7QU9TDY3J5.com.surrel14.VaultX.FileProviderBridge</string></array>
 </dict></plist>

@@ -37,9 +37,21 @@ enum FileProviderAccessState {
 
     static func setVaultUnlocked(_ unlocked: Bool) {
         guard let defaults = UserDefaults(suiteName: appGroup) else { return }
+        if unlocked, let container {
+            let cache = container.appendingPathComponent("VaultXProviderCache", isDirectory: true)
+            try? FileManager.default.createDirectory(
+                at: cache,
+                withIntermediateDirectories: true,
+                attributes: [.protectionKey: FileProtectionType.complete]
+            )
+        }
         defaults.set(unlocked, forKey: key)
         defaults.synchronize()
-        if !unlocked { clearSnapshot() }
+        if !unlocked {
+            clearSnapshot()
+            FileProviderKeychainBridge.clear()
+            clearDecryptedCache()
+        }
     }
 
     static func publishSnapshot(vaultName: String, entries: [Entry]) {
@@ -65,5 +77,12 @@ enum FileProviderAccessState {
     static func clearSnapshot() {
         guard let url = snapshotURL else { return }
         try? FileManager.default.removeItem(at: url)
+    }
+
+    /// Rimuove le copie decifrate materializzate dal File Provider al blocco.
+    static func clearDecryptedCache() {
+        guard let container else { return }
+        let cache = container.appendingPathComponent("VaultXProviderCache", isDirectory: true)
+        try? FileManager.default.removeItem(at: cache)
     }
 }

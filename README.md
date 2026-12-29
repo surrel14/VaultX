@@ -2,7 +2,7 @@
 
 VaultX is an iOS/iPadOS encrypted-file vault project designed around Apple's File Provider architecture, with a long-term goal of interoperability with Cryptomator vaults.
 
-> **Current status: v0.2.0 — local encrypted vault MVP**
+> **Current status: v0.3.0 — local encrypted vault with read-only File Provider content access**
 
 ## What works now
 

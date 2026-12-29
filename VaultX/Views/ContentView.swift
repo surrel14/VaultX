@@ -152,6 +152,7 @@ struct ContentView: View {
         }
         .onAppear {
             loadVaults()
+            FileProviderDomainRegistration.registerIfNeeded()
             isScreenCaptured = Self.currentScreenIsCaptured()
         }
         .onOpenURL { url in
@@ -166,6 +167,14 @@ struct ContentView: View {
         }
         .onChange(of: scenePhase) { phase in
             handleScenePhase(phase)
+            if phase == .active, let session = activeSession, !session.isLocked {
+                do {
+                    try publishFileProviderAccess(for: session)
+                } catch {
+                    FileProviderAccessState.setVaultUnlocked(false)
+                    FileProviderDomainRegistration.signalChanges()
+                }
+            }
         }
         .onChange(of: exportShareItem?.id) { newValue in
             if newValue == nil {
@@ -178,34 +187,19 @@ struct ContentView: View {
             // File names are exposed only while the vault is unlocked; the snapshot
             // is protected on disk and cleared on lock.
             if let session = activeSession, url != nil {
+                // Revoca prima la sessione precedente: evita una finestra in cui
+                // snapshot e chiave potrebbero appartenere a vault diversi.
+                FileProviderAccessState.setVaultUnlocked(false)
                 do {
-                    var entries: [FileProviderAccessState.Entry] = []
-                    func collect(in directory: URL, parentID: String?) throws {
-                        for item in try session.items(in: directory) {
-                            let id = item.url.lastPathComponent.replacingOccurrences(of: ".vltx", with: "")
-                            entries.append(.init(
-                                id: id,
-                                parentID: parentID,
-                                name: item.name,
-                                isFolder: item.isFolder,
-                                size: item.size,
-                                modified: item.modified
-                            ))
-                            if item.isFolder { try collect(in: item.url, parentID: id) }
-                        }
-                    }
-                    try collect(in: session.rootDirectory, parentID: nil)
-                    FileProviderAccessState.publishSnapshot(
-                        vaultName: session.displayName(for: session.rootDirectory),
-                        entries: entries
-                    )
-                    FileProviderAccessState.setVaultUnlocked(true)
+                    try publishFileProviderAccess(for: session)
                 } catch {
                     FileProviderAccessState.setVaultUnlocked(false)
+                    FileProviderDomainRegistration.signalChanges()
                 }
             } else {
                 FileProviderAccessState.setVaultUnlocked(false)
                 FileProviderAccessState.clearSnapshot()
+                FileProviderDomainRegistration.signalChanges()
             }
 
             if url != nil {
@@ -1193,6 +1187,47 @@ struct ContentView: View {
         return scene?.screen.isCaptured ?? false
     }
 
+    // MARK: - File Provider session publication
+
+    /// Pubblica metadati e capability temporanea per il solo vault attualmente aperto.
+    /// Il contenuto della chiave passa esclusivamente dal Keychain condiviso.
+    private func publishFileProviderAccess(for session: VaultSession) throws {
+        var entries: [FileProviderAccessState.Entry] = []
+
+        func collect(in directory: URL, parentID: String?) throws {
+            for item in try session.items(in: directory) {
+                let id = item.url.lastPathComponent.replacingOccurrences(of: ".vltx", with: "")
+                entries.append(.init(
+                    id: id,
+                    parentID: parentID,
+                    name: item.name,
+                    isFolder: item.isFolder,
+                    size: item.size,
+                    modified: item.modified
+                ))
+                if item.isFolder {
+                    try collect(in: item.url, parentID: id)
+                }
+            }
+        }
+
+        try collect(in: session.rootDirectory, parentID: nil)
+
+        var bridgeKey = try session.masterKeyData()
+        defer { VaultSession.wipe(&bridgeKey) }
+        try FileProviderKeychainBridge.publish(
+            masterKey: bridgeKey,
+            vaultURL: session.vaultURL
+        )
+
+        FileProviderAccessState.publishSnapshot(
+            vaultName: session.displayName(for: session.rootDirectory),
+            entries: entries
+        )
+        FileProviderAccessState.setVaultUnlocked(true)
+        FileProviderDomainRegistration.signalChanges()
+    }
+
     // MARK: - Lock
 
     /// Blocca il vault: azzera la chiave in memoria, elimina le copie in chiaro
@@ -1200,6 +1235,7 @@ struct ContentView: View {
     private func lockVault() {
 
         FileProviderAccessState.setVaultUnlocked(false)
+        FileProviderDomainRegistration.signalChanges()
         InactivityMonitor.shared.stop()
 
         activeSession?.lock()

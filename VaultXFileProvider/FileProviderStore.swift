@@ -2,8 +2,8 @@ import FileProvider
 import Foundation
 import UniformTypeIdentifiers
 
-/// Read-only File Provider backed by the temporary decrypted metadata snapshot
-/// published by VaultX while a vault is unlocked. File contents are not provided yet.
+/// Read-only File Provider backed by VaultX's temporary metadata snapshot.
+/// File content is decrypted on demand by the extension and cached under file protection.
 final class FileProviderStore {
     private let fm = FileManager.default
     private let cacheRoot: URL
@@ -15,14 +15,20 @@ final class FileProviderStore {
             fatalError("Unable to access the App Group container.")
         }
         cacheRoot = container.appendingPathComponent("VaultXProviderCache", isDirectory: true)
-        try? fm.createDirectory(at: cacheRoot, withIntermediateDirectories: true)
+        try? fm.createDirectory(
+            at: cacheRoot,
+            withIntermediateDirectories: true,
+            attributes: [.protectionKey: FileProtectionType.complete]
+        )
     }
 
 
     func url(for identifier: NSFileProviderItemIdentifier) -> URL? {
         if identifier == .rootContainer { return cacheRoot }
-        guard UUID(uuidString: identifier.rawValue) != nil else { return nil }
-        return cacheRoot.appendingPathComponent(identifier.rawValue, isDirectory: true)
+        guard let snapshot = FileProviderAccessState.loadSnapshot(),
+              let entry = snapshot.entries.first(where: { $0.id == identifier.rawValue }),
+              UUID(uuidString: entry.id) != nil else { return nil }
+        return cacheRoot.appendingPathComponent(entry.id, isDirectory: entry.isFolder)
     }
 
     func identifier(for url: URL) -> NSFileProviderItemIdentifier? {
@@ -45,9 +51,14 @@ final class FileProviderStore {
         return FileProviderItem(entry: entry, url: url)
     }
 
+    func entry(for identifier: NSFileProviderItemIdentifier) -> FileProviderAccessState.Entry? {
+        guard FileProviderAccessState.isVaultUnlocked,
+              let snapshot = FileProviderAccessState.loadSnapshot() else { return nil }
+        return snapshot.entries.first(where: { $0.id == identifier.rawValue })
+    }
+
     func isFolder(identifier: NSFileProviderItemIdentifier) -> Bool? {
-        guard FileProviderAccessState.isVaultUnlocked, let snapshot = FileProviderAccessState.loadSnapshot() else { return nil }
-        return snapshot.entries.first(where: { $0.id == identifier.rawValue })?.isFolder
+        entry(for: identifier)?.isFolder
     }
 
     func children(of identifier: NSFileProviderItemIdentifier) -> [FileProviderItem] {
@@ -115,9 +126,7 @@ final class FileProviderItem: NSObject, NSFileProviderItem {
     }
 
     var capabilities: NSFileProviderItemCapabilities {
-        // Phase 3 is metadata-only. Actual file content access is intentionally
-        // disabled until the secure decryption bridge is implemented.
-        []
+        folder ? [.allowsReading, .allowsContentEnumerating] : [.allowsReading]
     }
 
     var documentSize: NSNumber? {
